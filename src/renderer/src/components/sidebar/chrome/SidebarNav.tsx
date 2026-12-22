@@ -42,9 +42,12 @@ export function shouldShowArtifactsButton(
 }
 
 export function shouldShowSkillsButton(
-  settings: Partial<Pick<GlobalSettings, 'showSkillsButton'>> | null | undefined
+  settings:
+    | Partial<Pick<GlobalSettings, 'showSkillsButton' | 'skillsPageAvailable'>>
+    | null
+    | undefined
 ): boolean {
-  return settings?.showSkillsButton === true
+  return settings?.skillsPageAvailable === true && settings.showSkillsButton === true
 }
 
 export function shouldShowAgentDashboardButton(
@@ -187,6 +190,7 @@ const SidebarNav = React.memo(function SidebarNav({
               <ContextMenuTrigger asChild>
                 <button
                   type="button"
+                  data-workspace-board-dismiss=""
                   onClick={openArtifactsPage}
                   aria-current={artifactsActive ? 'page' : undefined}
                   className={cn(
@@ -216,6 +220,7 @@ const SidebarNav = React.memo(function SidebarNav({
               <ContextMenuTrigger asChild>
                 <button
                   type="button"
+                  data-workspace-board-dismiss=""
                   onClick={openSkillsPage}
                   aria-current={skillsActive ? 'page' : undefined}
                   className={cn(
@@ -245,6 +250,7 @@ const SidebarNav = React.memo(function SidebarNav({
               <ContextMenuTrigger asChild>
                 <button
                   type="button"
+                  data-workspace-board-dismiss=""
                   onClick={openAutomationsPage}
                   aria-current={automationsActive ? 'page' : undefined}
                   className={cn(
@@ -287,6 +293,7 @@ const SidebarNav = React.memo(function SidebarNav({
                 >
                   <button
                     type="button"
+                    data-workspace-board-dismiss=""
                     onClick={() => {
                       mobileOnboardingBadge.dismiss()
                       openMobilePage()

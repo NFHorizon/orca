@@ -7,7 +7,7 @@ import type { UpdateStatus } from '../../../../../shared/updater/update-status-t
 
 export type PillState = Pick<
   AppState,
-  'updateStatus' | 'dismissedUpdateVersion' | 'updateUserInitiatedCycle'
+  'updateStatus' | 'dismissedUpdateVersion' | 'updateUserInitiatedCycle' | 'updateSettingsRun'
 >
 type PillOpts = { isWeb?: boolean; t?: Translate; localCliBusy?: boolean }
 
@@ -19,7 +19,13 @@ const appVerOf = (s: UpdateStatus): string | null =>
       : null
 
 /** Allocation-free desktop status classifier; ignores download `percent` ticks. */
-export function classifyAppKind(s: UpdateStatus, dv: string | null, cyc: boolean, isWeb: boolean) {
+export function classifyAppKind(
+  s: UpdateStatus,
+  dv: string | null,
+  cyc: boolean,
+  isWeb: boolean,
+  fromSettings = false
+) {
   if (isWeb) {
     return null
   }
@@ -55,7 +61,8 @@ export function classifyAppKind(s: UpdateStatus, dv: string | null, cyc: boolean
     return hide ? null : ('ready-man' as const)
   }
   const quiet = (s.automaticDownload && s.retryAction !== 'install') || (!cyc && !s.version)
-  return hide || (!req && !s.userInitiated && quiet) ? null : ('fail' as const)
+  // Settings already shows failures of runs started there inline.
+  return hide || (!req && (fromSettings || (!s.userInitiated && quiet))) ? null : ('fail' as const)
 }
 
 export function deriveSidebarUpdatePillView(st: PillState, o: PillOpts = {}) {
@@ -65,7 +72,13 @@ export function deriveSidebarUpdatePillView(st: PillState, o: PillOpts = {}) {
     t = translate,
     localCliBusy = false
   } = o
-  const appKind = classifyAppKind(s, st.dismissedUpdateVersion, st.updateUserInitiatedCycle, isWeb)
+  const appKind = classifyAppKind(
+    s,
+    st.dismissedUpdateVersion,
+    st.updateUserInitiatedCycle,
+    isWeb,
+    st.updateSettingsRun !== null
+  )
   if (!appKind) {
     return null
   }
