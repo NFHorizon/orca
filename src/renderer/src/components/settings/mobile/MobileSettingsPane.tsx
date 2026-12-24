@@ -8,6 +8,7 @@ import {
   LOCAL_SETTINGS_HOST_SCOPE,
   type SettingsHostScope
 } from '../host-scope/settings-host-scope'
+import { aiegressHostAvailable } from '@/app-shell/aiegress-host-bridge'
 import { isPairedWebClientWindow } from '@/app-shell/chrome/desktop-window-chrome'
 import {
   getMobileOverviewSearchEntry,
@@ -34,10 +35,14 @@ export function MobileSettingsPane({
     (settings) => settings?.showMobileButton === true
   )
   const updateSettings = appStoreActions.updateSettings
+  // Embedded in AI Egress, the one paired host picks its own address and Relay account.
+  const embeddedEnvironmentId = useAppStoreKey('runtimeEnvironments', (environments) =>
+    aiegressHostAvailable && isPairedWebClientWindow() ? (environments[0]?.id ?? null) : null
+  )
   const remoteEnvironmentId =
     hostScope.target.kind === 'environment' && !isPairedWebClientWindow()
       ? hostScope.target.environmentId
-      : null
+      : embeddedEnvironmentId
 
   const phonesSignIn =
     useAppStoreKey('orcaProfileAuthStatus', canPhonesSignInToOpen) &&
@@ -130,7 +135,7 @@ export function MobileSettingsPane({
 
       <SettingsGroup>
         {remoteEnvironmentId !== null ? (
-          !hostScope.available ? (
+          embeddedEnvironmentId === null && !hostScope.available ? (
             <div className="py-4">
               <SettingsHostScopeUnavailableNotice />
             </div>
