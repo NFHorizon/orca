@@ -8,7 +8,8 @@ import {
   readFileSync,
   realpathSync,
   renameSync,
-  rmSync
+  rmSync,
+  writeFileSync
 } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join, relative } from 'node:path'
@@ -104,6 +105,9 @@ export async function buildXterm(packageDir = PACKAGE_DIR) {
   // As root, pnpm points TMPDIR into node_modules during install, where esbuild ignores tsconfig files.
   const temporary = /[\\/]node_modules[\\/]/.test(tmpdir()) ? '/tmp' : tmpdir()
   const work = realpathSync(mkdtempSync(join(temporary, 'orca-xterm-build-')))
+  // Isolate webpack and esbuild from any parent workspace package.json ("type": "module") or tsconfig.json.
+  writeFileSync(join(work, 'package.json'), '{"type":"commonjs"}\n')
+  writeFileSync(join(work, 'tsconfig.json'), '{}\n')
   const release = await lock(packageDir, {
     lockfilePath: join(packageDir, '.dist-build.lock'),
     realpath: false,
