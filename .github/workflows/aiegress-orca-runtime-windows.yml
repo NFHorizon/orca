@@ -1,0 +1,62 @@
+name: Build AI Egress Orca Runtime (Windows x64)
+
+on:
+  workflow_dispatch:
+    inputs:
+      orca_ref:
+        description: Commit or branch of NFHorizon/orca to build
+        required: true
+        default: codex/aiegress-runtime
+
+jobs:
+  build-win32-x64:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout workflow scripts
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          sparse-checkout: |
+            .github/scripts/aiegress-build-orca-runtime.mjs
+          sparse-checkout-cone-mode: false
+
+      - name: Checkout target Orca commit
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.orca_ref }}
+          path: vendor/orca
+          fetch-depth: 5
+
+      - name: Setup Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+
+      - name: Prepare build script and frozen gitlink
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path scripts | Out-Null
+          Copy-Item .github/scripts/aiegress-build-orca-runtime.mjs scripts/build-orca-runtime.mjs -Force
+          $commit = (git -C vendor/orca rev-parse HEAD).Trim()
+          Write-Host "Target commit: $commit"
+          git -C vendor/orca update-ref refs/cockpit/frozen-gitlink $commit
+          Remove-Item -Recurse -Force .git
+
+      - name: Build and package win32-x64 Orca runtime
+        shell: pwsh
+        run: |
+          $env:PATH = $env:SystemRoot + [IO.Path]::DirectorySeparatorChar + "System32;" + $env:USERPROFILE + "\.cargo\bin;" + $env:PATH
+          node -v
+          cargo --version
+          node scripts/build-orca-runtime.mjs --target win32-x64 --package
+          Get-ChildItem .tmp/build/orca-runtime-packages
+          Get-Content .tmp/build/orca-runtime-packages/manifest.json
+
+      - name: Upload win32-x64 runtime artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: orca-runtime-win32-x64
+          path: .tmp/build/orca-runtime-packages/
+          if-no-files-found: error
+          retention-days: 7
