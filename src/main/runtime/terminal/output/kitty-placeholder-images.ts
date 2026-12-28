@@ -2,8 +2,8 @@ import type { HeadlessEmulator } from '../../../daemon/emulation/headless-emulat
 import type {
   TerminalKittyFileRequest,
   TerminalKittyFileResult
-} from '../../../../shared/terminal/images/terminal-kitty-file'
-import { INLINE_IMAGE_STORAGE_LIMIT_MB } from '../../../../shared/terminal/images/terminal-inline-images-settings'
+} from '#shared/terminal/images/terminal-kitty-file'
+import { INLINE_IMAGE_STORAGE_LIMIT_MB } from '#shared/terminal/images/terminal-inline-images-settings'
 
 const MAX_TERMINAL_CHARS = 8 * 1024 * 1024
 const MAX_TOTAL_CHARS = 32 * 1024 * 1024
@@ -195,21 +195,24 @@ export class KittyPlaceholderImages {
   }
 
   dispose(): void {
-    for (const image of [this.pending, ...this.images.values()]) {
-      if (image) {
-        this.release(image)
-      }
+    this.release(this.pending)
+    for (const image of this.images.values()) {
+      this.release(image)
     }
   }
 
-  private release(image: RetainedImage): void {
-    if (!oldestFirst.delete(image)) {
+  private release(image: RetainedImage | null): void {
+    if (!image || !oldestFirst.delete(image)) {
       return
     }
     totalChars -= image.payload.length
     this.chars -= image.payload.length
     if (this.pending === image) {
       this.pending = null
+    }
+    // It outlives its command, so it would keep a released image's bytes reachable.
+    if (this.receiving === image) {
+      this.receiving = null
     }
     const id = image.command.get('i') ?? ''
     if (this.images.get(id) === image) {
@@ -226,9 +229,7 @@ export class KittyPlaceholderImages {
     if (action && action !== 't' && action !== 'T') {
       return null
     }
-    if (this.pending) {
-      this.release(this.pending)
-    }
+    this.release(this.pending)
     const image: RetainedImage = {
       command,
       payload: '',
@@ -295,6 +296,7 @@ export class KittyPlaceholderImages {
   }
 
   private delete(command: KittyCommand): void {
+    this.release(this.pending)
     const selector = command.get('d') ?? 'a'
     if (selector === 'A') {
       // Virtual placements are not on screen, so only images without one go.
